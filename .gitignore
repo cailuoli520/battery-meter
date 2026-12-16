@@ -1,0 +1,15 @@
+# build artifacts and packaging output
+*.zip
+module/bin/battmeter.tmp
+
+# local runtime data (never commit device state)
+state
+state.tmp
+pid
+history.log
+history.log.old
+daemon.log
+shutdown_voltage
+shutdown_voltage.log
+.last_snapshot
+.meter.sock

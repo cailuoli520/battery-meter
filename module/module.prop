@@ -1,0 +1,6 @@
+id=battery-meter
+name=Battery Meter | 电池计量
+version=v2.0
+versionCode=3
+author=operit (original), Codex (v2 rewrite)
+description=ARM64 电池统计。电量计记录净充放电和能量，按连续放电段学习容量。低于 3.0 V 每 5 秒记录快照，点 Action 查看报告。
