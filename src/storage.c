@@ -44,7 +44,7 @@ void save_meter(const Meter *m) {
     if (history) fflush(history);
     FILE *f = fopen("state.tmp", "w");
     if (!f) return;
-    fprintf(f, "version=2\nboot_id=%s\n", m->boot_id);
+    fprintf(f, "version=3\nboot_id=%s\n", m->boot_id);
     for (size_t j = 0; j < sizeof(keys)/sizeof(keys[0]); j++) {
         long v = *(const long *)((const char *)m + keys[j].at);
         fprintf(f, "%s=%ld\n", keys[j].key, v);
@@ -57,11 +57,13 @@ static void restore(Meter *m) {
     FILE *f = fopen("state", "r");
     if (!f) return;
     char buf[160];
+    int version = 0;
     while (fgets(buf, sizeof(buf), f)) {
         char *value = strchr(buf, '=');
         if (!value) continue;
         *value++ = 0;
         value[strcspn(value, "\r\n")] = 0;
+        if (!strcmp(buf, "version")) { version = atoi(value); continue; }
         long v = strtol(value, NULL, 10);
         if (!strcmp(buf, "boot_id")) snprintf(m->boot_id, sizeof(m->boot_id), "%s", value);
         else if (!strcmp(buf, "total_in_wh")) m->total_in_uwh = v * 1000;
@@ -76,6 +78,14 @@ static void restore(Meter *m) {
         }
     }
     fclose(f);
+    /* v1 state is uAh; buggy v2 stored raw mAh as uAh in session/boot/last. */
+    if (version == 2) {
+        m->boot_in *= 1000; m->boot_out *= 1000;
+        m->session.uah *= 1000; m->session.uwh *= 1000;
+        m->previous.uah *= 1000; m->previous.uwh *= 1000;
+        m->last.cc *= 1000;
+        m->shut.cc *= 1000;
+    }
 }
 
 void low_snapshot(const Meter *m, bool was_low) {
@@ -86,7 +96,7 @@ void low_snapshot(const Meter *m, bool was_low) {
     }
     FILE *f = fopen(".last_snapshot.tmp", "w");
     if (!f) return;
-    fprintf(f, "%ld %ld %ld %ld %ld %ld %ld\n", s->wall, s->v, s->cc,
+    fprintf(f, "%ld %ld %ld %ld %ld %ld %ld 1\n", s->wall, s->v, s->cc,
             s->i, s->cap, s->rsoc, s->status);
     replace(f, ".last_snapshot.tmp", snap);
 }
@@ -95,10 +105,12 @@ static void record_shutdown(Meter *m) {
     FILE *f = fopen(snap, "r");
     if (!f) return;
     Sample s = {0};
-    int count = fscanf(f, "%ld%ld%ld%ld%ld%ld%ld", &s.wall, &s.v, &s.cc,
-                       &s.i, &s.cap, &s.rsoc, &s.status);
+    long unit = 0;
+    int count = fscanf(f, "%ld%ld%ld%ld%ld%ld%ld%ld", &s.wall, &s.v, &s.cc,
+                       &s.i, &s.cap, &s.rsoc, &s.status, &unit);
     fclose(f);
-    if (count != 7 || s.wall == m->shut.wall) return;
+    if (count < 7 || s.wall == m->shut.wall) return;
+    if (count == 7 && s.cc > 0 && m->fcc > 0 && s.cc * 1000 <= m->fcc) s.cc *= 1000;
     m->shut = s;
     m->shut_n++;
     char when[32];

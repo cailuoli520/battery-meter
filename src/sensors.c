@@ -31,6 +31,7 @@ static Node current = BAT("current_now"), average = BAT("current_avg");
 static Node level = BAT("capacity"), temp = BAT("temp"), status = BAT("status");
 static Node full = BAT("charge_full"), rated = BAT("charge_full_design");
 static Node raw = { QCOM "fg1_rsoc", -1 }, blank = { QCOM "blank_status", -1 };
+static Node fg_rm = { QCOM "fg1_rm", -1 };
 
 static bool get(Node *node, long *out, bool optional) {
     if (node->fd == -2) return false;
@@ -65,12 +66,52 @@ void read_ratings(Meter *m) {
     if (!m->design) get(&rated, &m->design, true);
 }
 
+/* charge_counter is mAh on some devices, uAh on others.
+ * charge_full and fg1_rm are uAh. Probe once, then scale to uAh. */
+static long cc_scale;
+static bool cc_scale_set;
+
+static void probe_cc_scale(long raw_cc) {
+    long rm;
+    if (get(&fg_rm, &rm, true) && rm > 0) {
+        cc_scale = raw_cc * 100 < rm ? 1000 : 1;
+        cc_scale_set = true;
+        return;
+    }
+    long fcc, pct = 0;
+    if (!get(&full, &fcc, false) || fcc <= 0) return;
+    if (!get(&raw, &pct, true) || pct <= 0 || pct > 100) {
+        if (!get(&level, &pct, false) || pct <= 0 || pct > 100) pct = 0;
+    }
+    if (pct) {
+        long expected = fcc * pct / 100;
+        if (expected > 0) {
+            cc_scale = raw_cc < expected / 10 ? 1000 : 1;
+            cc_scale_set = true;
+            return;
+        }
+    }
+    cc_scale = raw_cc * 100 < fcc ? 1000 : 1;
+    cc_scale_set = true;
+}
+
+static bool counter_value(long *out) {
+    long raw_cc;
+    if (!get(&counter, &raw_cc, false)) return false;
+    if (!cc_scale_set && raw_cc > 0) probe_cc_scale(raw_cc);
+    *out = raw_cc * (cc_scale_set ? cc_scale : 1);
+    return true;
+}
+
 void read_sample(Sample *s, const Sample *previous) {
     s->ms = clock_ms(CLOCK_BOOTTIME);
     s->wall = time(NULL);
 #define FILL(bit, node, field, opt) \
     if (!(s->fields & bit) && get(&node, &s->field, opt)) s->fields |= bit
-    FILL(CC, counter, cc, false);
+    if (!(s->fields & CC)) {
+        long cc;
+        if (counter_value(&cc)) { s->cc = cc; s->fields |= CC; }
+    }
     FILL(VOLT, voltage, v, false);
     FILL(LEVEL, level, cap, false);
     FILL(STATUS, status, status, false);
@@ -151,7 +192,6 @@ static Sample unpack(char *msg) {
             s.fields |= bit; \
             continue; \
         }
-        FIELD("CHARGE_COUNTER", CC, cc)
         FIELD("VOLTAGE_NOW", VOLT, v)
         FIELD("CURRENT_NOW", AMP, i)
         FIELD("CURRENT_AVG", AVG, avg)

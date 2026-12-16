@@ -16,9 +16,10 @@ def put(z, file, name):
     info.external_attr = (0o100000 | mode) << 16
     z.writestr(info, file.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
 
+version = next(line.split("=", 1)[1].strip() for line in (mod / "module.prop").read_text().splitlines() if line.startswith("version="))
 
 for kind in ("arm64", "source"):
-    dest = root.parent / f"Battery-Meter-v2.0-{kind}.zip"
+    dest = root.parent / f"Battery-Meter-{version}-{kind}.zip"
     with ZipFile(dest, "w") as z:
         if kind == "arm64":
             for path in (*module_files, "bin/battmeter"):

@@ -8,8 +8,12 @@
 #define MIN_SPAN 20L
 #define SAVE_MS (15L * 60 * 1000)
 #define PACKET_PATH ".meter.sock"
+#ifndef BATTERY
 #define BATTERY "/sys/class/power_supply/battery"
+#endif
+#ifndef QCOM
 #define QCOM "/sys/class/qcom-battery/"
+#endif
 
 enum Power { UNKNOWN, CHARGING, DISCHARGING, FULL, NOT_CHARGING };
 enum { CC = 1, VOLT = 2, AMP = 4, TEMP = 8, LEVEL = 16, STATUS = 32,
