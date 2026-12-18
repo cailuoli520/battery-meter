@@ -1,4 +1,4 @@
-# Battery Meter v2.1 · 电池计量
+# Battery Meter v2.2 · 电池计量
 
 面向附件记录所用的 ARM64 安卓设备。电流方向采用该设备的约定，放电为正，充电为负。后台只读取电池节点，不调整充电、温控或电池参数。
 
@@ -23,6 +23,7 @@ cd /data/adb/modules/battery-meter
 - **电量计单位**：`charge_counter` 在不同内核上可能是 mAh 或 µAh；本机实测为 mAh（`charge_counter=3249` 对应 `fg1_rm=3266000µAh`），而 `charge_full`、`charge_full_design`、`fg1_rm` 为 µAh。程序首次读到非零计数时用 `fg1_rm` 判别，缺失时用 `fg1_rsoc`/`capacity` 与 `charge_full` 比较，统一换算成 µAh 再记账。单位判定不会反复进行。
 - **旧数据迁移**：v1 的 `total_in`/`total_out`/`boot_in`/`boot_out` 原本就是 µAh（例如 29678000 对应 29678 mAh），保持不变。v2.0 把 mAh 原始值误当 µAh 写入了 `state`（带 `version=2`），升级时会把其中的 `boot_in`/`boot_out`、`session`/`previous` 的 `uah`/`uwh`、`last_cc`、`shut_cc` 一次性乘以 1000；已经并入 `total_*` 的历史小幅误差保留。新状态写 `version=3`。
 - **系统满充容量**直接展示驱动的 `charge_full`，设计容量单列。
+- **息屏待机（深睡占比与均流）**利用 `CLOCK_BOOTTIME`（含休眠）与 `CLOCK_MONOTONIC`（不含休眠）的差值，零额外唤醒统计开机以来息屏放电期间的深度休眠占比与平均待机电流。
 - **放电估算容量**来自放电电流积分与电量百分比变化。设备支持 `current_avg` 时优先使用，否则用 `current_now`。电量进度优先采用 `fg1_rsoc`，缺失时采用 `capacity`。不再用剩余电量除以同一电量计的百分比推算容量，也不输出两路偏差或健康度评分。
 
 ## 容量学习

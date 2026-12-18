@@ -21,7 +21,7 @@ enum { CC = 1, VOLT = 2, AMP = 4, TEMP = 8, LEVEL = 16, STATUS = 32,
 
 /* uAh, uV, uA, 0.1 C, milliseconds on CLOCK_BOOTTIME, wall seconds. */
 typedef struct {
-    long fields, cc, v, i, avg, t, cap, rsoc, status, blank, ms, wall;
+    long fields, cc, v, i, avg, t, cap, rsoc, status, blank, ms, mono_ms, wall;
 } Sample;
 
 typedef struct {
@@ -40,6 +40,7 @@ typedef struct {
     Learning learn;
     long boot_in, boot_out, total_in, total_out;
     long boot_in_uwh, boot_out_uwh, total_in_uwh, total_out_uwh;
+    long boot_off_ms, boot_sleep_ms, boot_off_uah;
     long fcc, design, shut_n, net, samples, cpu_ms;
 } Meter;
 

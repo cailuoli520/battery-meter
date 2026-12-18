@@ -1,5 +1,5 @@
 #!/system/bin/sh
-ui_print "- Battery Meter v2.1 · ARM64"
+ui_print "- Battery Meter v2.2 · ARM64"
 old=/data/adb/modules/battery-meter
 if [ "$old" != "$MODPATH" ] && [ -d "$old" ]; then
     ui_print "- 继承本机的电量统计和历史记录"

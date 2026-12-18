@@ -105,6 +105,7 @@ static bool counter_value(long *out) {
 
 void read_sample(Sample *s, const Sample *previous) {
     s->ms = clock_ms(CLOCK_BOOTTIME);
+    s->mono_ms = clock_ms(CLOCK_MONOTONIC);
     s->wall = time(NULL);
 #define FILL(bit, node, field, opt) \
     if (!(s->fields & bit) && get(&node, &s->field, opt)) s->fields |= bit

@@ -67,6 +67,18 @@ void account(Meter *m, const Sample *s) {
         trend = (current < 0) - (current > 0);
     }
     if (old->fields) learn(&m->learn, old, s, trend);
+    if (old->fields && old->ms > 0 && s->ms > old->ms &&
+        old->status != CHARGING && old->status != FULL &&
+        s->status != CHARGING && s->status != FULL) {
+        long dt = s->ms - old->ms;
+        long dmono = s->mono_ms >= old->mono_ms ? s->mono_ms - old->mono_ms : dt;
+        long dsleep = dt > dmono ? dt - dmono : 0;
+        if (old->blank || dsleep > 0) {
+            m->boot_off_ms += dt;
+            m->boot_sleep_ms += dsleep;
+            if (flow < 0) m->boot_off_uah += labs(dq);
+        }
+    }
     if (flow) {
         long q = labs(dq);
         long v = (old->fields & s->fields & VOLT) ? (old->v + s->v) / 2 : s->v;

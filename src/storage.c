@@ -12,10 +12,11 @@ typedef struct { const char *key; size_t at; } Key;
 static const Key keys[] = {
     K(boot_in), K(boot_out), K(total_in), K(total_out),
     K(total_in_uwh), K(total_out_uwh), K(boot_in_uwh), K(boot_out_uwh),
+    K(boot_off_ms), K(boot_sleep_ms), K(boot_off_uah),
     K(fcc), K(design), K(net), K(samples), K(cpu_ms),
     N(last_cc,last.cc), N(last_v,last.v), N(last_i,last.i), N(last_t,last.t),
     N(last_cap,last.cap), N(last_rsoc,last.rsoc), N(last_status,last.status),
-    N(last_wall,last.wall), N(last_blank,last.blank), K(last.ms), K(last.fields), K(last.avg),
+    N(last_wall,last.wall), N(last_blank,last.blank), K(last.ms), K(last.mono_ms), K(last.fields), K(last.avg),
     K(shut_n), N(shut_wall,shut.wall), N(shut_v,shut.v), N(shut_cap,shut.cap),
     N(shut_rsoc,shut.rsoc), N(shut_i,shut.i), N(shut_cc,shut.cc), N(shut_status,shut.status),
     K(session.dir), K(session.start_cap), K(session.end_cap), K(session.uah), K(session.uwh),
@@ -142,6 +143,7 @@ void load_meter(Meter *m, bool writer) {
         if (writer && boot[0] && m->boot_id[0]) record_shutdown(m);
         finish_learning(&m->learn);
         m->boot_in = m->boot_out = m->boot_in_uwh = m->boot_out_uwh = 0;
+        m->boot_off_ms = m->boot_sleep_ms = m->boot_off_uah = 0;
         m->samples = m->cpu_ms = 0;
         m->last = (Sample){0};
         if (m->session.dir) m->previous = m->session;
@@ -194,6 +196,13 @@ void report(const Meter *m, bool verbose) {
     print_session("本段", &m->session);
     print_session("上段", &m->previous);
     printf("开机以来  充 %ld / 放 %ld mAh\n", m->boot_in/1000, m->boot_out/1000);
+    if (m->boot_off_ms >= 60000) {
+        long sleep_pct = (m->boot_sleep_ms * 100 + m->boot_off_ms / 2) / m->boot_off_ms;
+        long idle_ma = (m->boot_off_uah * 3600 + m->boot_off_ms / 2) / m->boot_off_ms;
+        long mins = m->boot_off_ms / 60000;
+        printf("息屏待机  深睡 %ld%%  均流 %ld mA  (%ldh %02ldm)\n",
+               sleep_pct, idle_ma, mins / 60, mins % 60);
+    }
     printf("累计  充 %ld / 放 %ld mAh\n", m->total_in/1000, m->total_out/1000);
     if (m->fcc > 0) printf("系统满充容量  %ld mAh\n", m->fcc/1000);
     if (m->design > 0) printf("设计容量  %ld mAh\n", m->design/1000);
@@ -213,6 +222,10 @@ void report(const Meter *m, bool verbose) {
     if (s->fields & AVG) printf("硬件平均电流 %+ld mA\n", s->avg/1000);
     printf("已结算 %ld 段  上段跨度 %ld 个百分点\n", l->segments, l->last_span);
     printf("开机能量  充 %ld / 放 %ld mWh\n", m->boot_in_uwh/1000, m->boot_out_uwh/1000);
+    if (m->boot_off_ms > 0) {
+        printf("息屏统计  深睡 %ld min / 息屏 %ld min  消耗 %ld mAh\n",
+               m->boot_sleep_ms/60000, m->boot_off_ms/60000, m->boot_off_uah/1000);
+    }
     printf("累计能量  充 %ld / 放 %ld mWh\n", m->total_in_uwh/1000, m->total_out_uwh/1000);
     printf("开机采样 %ld 次  CPU %ld ms  低压关机 %ld 次\n", m->samples, m->cpu_ms, m->shut_n);
 }
